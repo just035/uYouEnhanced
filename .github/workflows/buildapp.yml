@@ -214,23 +214,28 @@ jobs:
         run: ./theos-jailed/install
         env:
           THEOS: ${{ github.workspace }}/theos
-
-      - name: Fix Theos broken pipe issue
+          
+      - name: Diagnose Theos broken pipe
+        env:
+          THEOS: ${{ github.workspace }}/theos
         run: |
-          find $THEOS -name "*.sh" -type f | while read -r SCRIPT; do
-            if grep -q '| head' "$SCRIPT" 2>/dev/null; then
-              sed -i '' 's/| head/2>\/dev\/null | head/g' "$SCRIPT" 2>/dev/null || true
-              echo "Patched: $SCRIPT"
-            fi
-          done
-          find $THEOS -name "*.mk" -type f | while read -r MK; do
-            if grep -q '| head' "$MK" 2>/dev/null; then
-              sed -i '' 's/| head/2>\/dev\/null | head/g' "$MK" 2>/dev/null || true
-              echo "Patched: $MK"
-            fi
-          done
-          echo "Broken pipe fixes applied"
+          set -e
 
+          echo "=== THEOS PATH ==="
+          echo "$THEOS"
+          test -d "$THEOS"
+
+          echo "=== Searching Theos and main scripts ==="
+          find "$THEOS" main -type f \
+            \( -name "*.sh" -o -name "*.mk" -o -name "Makefile" \) \
+            -print0 | xargs -0 grep -nE 'od|[|][[:space:]]*head' || true
+
+          echo "=== Checking od command ==="
+          command -v od
+          od -An -tx1 /dev/null
+
+          echo "=== Diagnosis complete ==="
+          
       - name: Install cyan and tbd
         run: |
           pipx install https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
