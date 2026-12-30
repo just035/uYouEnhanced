@@ -210,6 +210,34 @@ jobs:
           ref: master
           path: theos-jailed
 
+      - name: Fix Theos od broken pipe
+        env:
+          THEOS: ${{ github.workspace }}/theos
+        run: |
+          python3 - <<'PY'
+          import os
+
+          path = os.path.join(os.environ["THEOS"], "bin", "convert_xml_plist.sh")
+
+          with open(path, "r") as f:
+              content = f.read()
+
+          old = 'head="$(od -c "$i" | head)"'
+          new = 'head="$(od -c "$i" | sed -n \'1,10p\')"'
+
+          if old not in content:
+              raise SystemExit("ERROR: 原始程式碼不存在，停止修改")
+
+          content = content.replace(old, new, 1)
+
+          with open(path, "w") as f:
+              f.write(content)
+
+          print("已修補 convert_xml_plist.sh")
+          PY
+
+          grep -n 'head=' "$THEOS/bin/convert_xml_plist.sh"
+      
       - name: Install Theos Jailed
         run: ./theos-jailed/install
         env:
